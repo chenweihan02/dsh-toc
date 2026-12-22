@@ -1,0 +1,59 @@
+{
+  "name": "dsh-toc",
+  "version": "0.4.0",
+  "description": "DeepSeek Harness 会话目录插件：按轮次列出 AI 回答的标题大纲，支持全文搜索、悬停预览、一键复制，以及可拖拽调宽、拖到对侧自动吸附的目录面板。",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "toc",
+    "outline",
+    "navigation",
+    "search"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "docs/screenshots"
+  ],
+  "icon": "./icon.svg",
+  "scripts": {
+    "check": "node --check client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chenweihan02/dsh-toc.git"
+  },
+  "homepage": "https://github.com/chenweihan02/dsh-toc#readme",
+  "bugs": {
+    "url": "https://github.com/chenweihan02/dsh-toc/issues"
+  }
+}
