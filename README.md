@@ -53,8 +53,7 @@ dsh-toc 解决的就是这件事：
 <td align="center"><img src="./docs/screenshots/search.png" width="420" alt="全文搜索：按轮次分组显示命中片段"><br><sub>全文搜索 · 命中片段</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="./docs/screenshots/preview.png" width="420" alt="悬停预览：鼠标停在目录行上查看原文"><br><sub>悬停预览 · 先看一眼再跳</sub></td>
-<td align="center"><img src="./docs/screenshots/settings.png" width="420" alt="外观设置：不透明度、圆角、毛玻璃与实时预览"><br><sub>外观设置 · 实时预览</sub></td>
+<td colspan="2" align="center"><img src="./docs/screenshots/preview.png" width="667" alt="悬停预览：鼠标停在目录行上查看原文"><br><sub>悬停预览 · 先看一眼再跳</sub></td>
 </tr>
 </table>
 </div>
@@ -65,7 +64,7 @@ dsh-toc 解决的就是这件事：
 2. 在「包名或地址」里填写 `dsh-toc` 所在文件夹的绝对路径（该文件夹内包含 `package.json`），或填写 npm 包名 `dsh-toc`。
 3. 确认安装。若宿主提示需要重启，请先等待正在执行的任务结束。
 
-安装完成后，进入任意有 AI 回答的会话，**会话标题栏右侧会出现「目录」入口**；把鼠标移到右侧轮次刻度上方的目录图标上，也能展开目录。
+安装完成后，进入任意有 AI 回答的会话，点击**会话标题旁的「目录」**即可打开面板。轮次刻度可见时，把鼠标移到刻度上方的目录图标上，也能展开目录。
 
 ## 功能
 
@@ -119,6 +118,10 @@ dsh-toc 解决的就是这件事：
 
 - **DSH 插件页 → dsh-toc 详情页**：完整设置页，按「目录内容 / 布局与尺寸 / 外观 / 其他」分组，顶部带一块**外观预览**——调整不透明度、圆角、毛玻璃时，能立即看到叠加在正文上的效果。
 - **面板标题栏的齿轮图标**：在面板旁边弹出同一套设置的紧凑版，改动会**立即作用到当前打开的面板**，方便边调边看。点击浮层外部或按 `Esc` 只收起设置浮层，不会关闭目录面板。
+
+<p align="center">
+<img src="./docs/screenshots/settings.png" width="618" alt="插件详情页的外观预览，以及背景不透明度、圆角和毛玻璃滑杆">
+</p>
 
 | 设置项 | 说明 |
 | --- | --- |
