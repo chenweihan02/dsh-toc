@@ -93,10 +93,10 @@ window.__ModuleLoader__.load({
     const paths = {
       index: 'M8 5h13M11 12h8M8 19h13M3 5h.3M3 12h3M3 19h.3',
       pin: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM14 4v16',
-      search: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5',
+      search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
       close: 'M6 6l12 12M6 18 18 6', back: 'm14 6-6 6 6 6', next: 'm10 6 6 6-6 6',
       clear: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9l6 6m0-6-6 6',
-      copy: 'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2',
+      copy: 'M10.5 8h8a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 8 18.5v-8A2.5 2.5 0 0 1 10.5 8ZM5 16a2.5 2.5 0 0 1-2-2.5v-8A2.5 2.5 0 0 1 5.5 3h8A2.5 2.5 0 0 1 16 5',
       done: 'm4 12 5 5L20 6', compact: 'm7 4 5 5 5-5M7 20l5-5 5 5', expand: 'm7 9 5-5 5 5M7 15l5 5 5-5',
       stick: 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
       unstick: 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
@@ -110,7 +110,7 @@ window.__ModuleLoader__.load({
     function icon(name, size = 16, extra = {}, style = null) {
       // 固定时图钉竖直（实心 + 主题色），未固定时图钉斜放（空心 + 灰色）
       const lean = name === 'unstick'
-      return element('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: lean ? 'none' : 'currentColor', stroke: 'currentColor',
+      return element('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: name === 'stick' ? 'currentColor' : 'none', stroke: 'currentColor',
         strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, ...extra,
         ...(lean ? { style: { transform: 'rotate(40deg)', ...(style || {}) } } : style ? { style } : null) },
         element('path', { d: paths[name] }))
@@ -301,7 +301,7 @@ window.__ModuleLoader__.load({
           nav = next
           if (nav) {
             resize.observe(nav)
-            currentObserver.observe(nav, { attributes: true, attributeFilter: ['aria-current'], subtree: true })
+            currentObserver.observe(nav, { childList: true, attributes: true, attributeFilter: ['aria-current', 'aria-label'], subtree: true })
             nav.addEventListener('pointerenter', enter)
             nav.addEventListener('pointerleave', leave)
           }
@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
         listeners.forEach(listener => listener())
       }
       function reading() {
-        const line = scroll.getBoundingClientRect().top + 64
+        const line = scroll.getBoundingClientRect().top + Math.min(96, scroll.clientHeight * 0.2)
         let low = 0, high = state.rows.length
         while (low < high) {
           const mid = (low + high) >>> 1
@@ -352,7 +352,7 @@ window.__ModuleLoader__.load({
         trackFrame = requestAnimationFrame(() => {
           trackFrame = 0
           if (!flow?.isConnected) return
-          const current = forced ?? reading()?.key ?? ''
+          const current = forced?.key ?? reading()?.key ?? ''
           if (current !== state.current) patch({ current })
         })
       }
@@ -366,18 +366,30 @@ window.__ModuleLoader__.load({
         const top = Math.max(0, rect.top)
         const left = Math.max(0, rect.left, bounds.left)
         const right = Math.min(innerWidth, rect.right, bounds.right)
-        const hasRail = !!marks?.width && marks.height > 0
-        const handleTop = hasRail ? Math.max(top + 1, marks.top - 36) : (bottom + top) / 2 - 14
+        const side = prefsStore.get().side
+        const sameSide = !!marks?.width && marks.height > 0 && (marks.left + marks.right < left + right) === (side === 'left')
+        const handleTop = sameSide ? Math.max(top + 1, marks.top - 36) : (bottom + top) / 2 - 14
+        const handleInset = sameSide ? (side === 'left' ? marks.left - left : right - marks.right) : 8
+        const railInset = sameSide ? handleInset + marks.width + 8 : 0
         const margin = (bounds.width - flow.getBoundingClientRect().width) / 2
-        const box = right > left && bottom > top ? { top, bottom, left, right, handleTop,
-          handle: bottom - top > 154 && (hasRail || margin >= 48), hasRail } : null
+        const box = right > left && bottom > top ? { top, bottom, left, right, handleTop, handleInset, railInset,
+          handle: bottom - top > 154 && (sameSide || margin >= 48) } : null
         if (box && !state.box || !box && state.box || box && Object.keys(box).some(key => box[key] !== state.box[key])) patch({ box })
         track()
       }
       function setSide(side) {
         prefsStore.set({ side: side === 'right' ? 'right' : 'left' })
         if (state.mode === 'hover') patch({ mode: 'float' })
-        rail?.update()
+      }
+      function reserve(side, width) {
+        if (!flow) return
+        if (width) {
+          flow.dataset.glanceDock = side
+          flow.style.setProperty('--glc-space', width + 'px')
+        } else {
+          delete flow.dataset.glanceDock
+          flow.style.removeProperty('--glc-space')
+        }
       }
       function toggle(turn) {
         const folded = new Set(state.folded)
@@ -390,8 +402,9 @@ window.__ModuleLoader__.load({
         stopFlow?.()
         stopFlow = null
         flow = nextFlow
-        scroll = content?.querySelector('[data-conversation-scroll]')
-        frame = flow?.closest('[data-conversation-overscroll]')?.parentElement ?? scroll
+        scroll = flow?.closest('[data-conversation-scroll]') ?? content?.querySelector('[data-conversation-scroll]')
+        const overscroll = flow?.closest('[data-conversation-overscroll]')
+        frame = flow?.closest(':has(> [data-chat-aside])') ?? (overscroll !== scroll ? overscroll?.parentElement : null) ?? scroll
         forced = null
         patch({ rows: [], current: '', box: null })
         if (!flow || !scroll) return
@@ -403,13 +416,17 @@ window.__ModuleLoader__.load({
         const composer = viewport.querySelector('[data-composer-seat]')
         if (composer) resize.observe(composer)
         const follow = () => { forced = null; track() }
+        const settle = () => {
+          if (forced && Math.abs(viewport.scrollTop - forced.top) > 1) follow()
+        }
         viewport.addEventListener('scroll', track, { passive: true })
+        viewport.addEventListener('scrollend', settle)
         const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
         events.forEach(event => viewport.addEventListener(event, follow, { passive: true }))
         const unwatch = observeHeadings(flow, rows => {
           firstInTurn.clear()
           for (const row of rows) if (!firstInTurn.has(row.turn)) firstInTurn.set(row.turn, row)
-          if (forced && !rows.some(row => row.key === forced)) forced = null
+          if (forced && !rows.some(row => row.key === forced.key)) forced = null
           patch({ rows }); track()
         })
         rail = bindRail(frame, resize, place, () => prefsStore.get().followRail ? prefsStore.get().side : '', overRail => {
@@ -417,13 +434,15 @@ window.__ModuleLoader__.load({
           if (state.overRail !== overRail) patch({ overRail })
         }, track)
         rail.update()
-        unsubPrefs = prefsStore.subscribe(() => { rail?.update(); place() })
+        unsubPrefs = prefsStore.subscribe(rail.update)
         stopFlow = () => {
+          reserve(null, 0)
           unsubPrefs?.(); unsubPrefs = null
           rail.stop(); rail = null
           firstInTurn.clear()
           resize.disconnect(); unwatch()
           viewport.removeEventListener('scroll', track)
+          viewport.removeEventListener('scrollend', settle)
           events.forEach(event => viewport.removeEventListener(event, follow))
         }
       }
@@ -483,27 +502,31 @@ window.__ModuleLoader__.load({
         }
       }
       function position() {
-        const anchor = reading()
+        const anchor = (forced && state.rows.find(row => row.key === forced.key)) || reading()
         return { key: anchor?.key, offset: anchor && anchor.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top, top: scroll.scrollTop }
       }
       function move(entry, offset, fallback) {
-        const top = entry ? scroll.scrollTop + entry.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - offset : fallback
-        forced = entry?.key
-        scroll.scrollTo({ top, behavior: reduced() || Math.abs(scroll.scrollTop - top) > scroll.clientHeight * 2 ? 'instant' : 'smooth' })
-        patch({ current: forced ?? '', canBack: back.length > 0, canForward: forward.length > 0 })
+        const target = entry ? scroll.scrollTop + entry.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - offset : fallback
+        const top = Math.max(0, Math.min(target, scroll.scrollHeight - scroll.clientHeight))
+        const distance = Math.abs(scroll.scrollTop - top)
+        forced = entry ? { key: entry.key, top } : null
+        scroll.scrollTo({ top, behavior: reduced() || distance < 1 || distance > scroll.clientHeight * 2 ? 'instant' : 'smooth' })
+        patch({ current: entry?.key ?? '', canBack: back.length > 0, canForward: forward.length > 0 })
       }
-      function jump(entry) {
-        if (!scroll || !entry?.node.isConnected) return
+      function jump(requested) {
+        if (!scroll || !requested) return
+        const entry = flow.contains(requested.node) ? requested : state.rows.find(row => row.key === requested.key)
+        if (!entry?.node.isConnected) return
         back.push(position())
         if (back.length > 60) back.shift()
         forward.length = 0
-        if (!locked()) close()
+        if (!locked() || !flow.hasAttribute('data-glance-dock')) close()
         move(entry, 26)
-        if (!reduced()) {
-          try {
-            entry.node.animate([{ color: 'var(--dsw-alias-state-business-primary, #4267ef)' }, { color: getComputedStyle(entry.node).color }], { duration: 850, easing: 'ease-in' })
-          } catch {}
-        }
+        const tint = 'var(--dsw-alias-state-business-primary, #4267ef)'
+        entry.node.animate?.([
+          { color: tint, backgroundColor: 'color-mix(in srgb, ' + tint + ' 10%, transparent)', boxShadow: '-6px 0 0 -2px ' + tint },
+          {}
+        ], { duration: 1100, easing: reduced() ? 'steps(1, end)' : 'ease-in' })
       }
       function travel(reverse) {
         if (!scroll) return
@@ -525,7 +548,7 @@ window.__ModuleLoader__.load({
       }
       return {
         snapshot: () => state, subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
-        patch, open, close, connect, jump, travel, earlier, setSide, toggle,
+        patch, open, close, connect, jump, travel, earlier, setSide, toggle, reserve,
         stay: () => clearTimeout(delay),
         leave: () => { clearTimeout(delay); if (state.mode === 'hover') delay = setTimeout(() => close(), 320) },
         pinOpen: () => { clearTimeout(delay); prefsStore.set({ pinned: true }); patch({ mode: 'float' }) },
@@ -703,7 +726,7 @@ window.__ModuleLoader__.load({
       const indexRef = useRef(new Map())
       const foldAnchor = useRef(null)
       const loadAnchor = useRef(null)
-      const focusRef = useRef({ active: -1, needle: '', selected: null, maxLevel: 0 })
+      const focusRef = useRef({})
       const [copied, setCopied] = useState('')
       const [peek, setPeek] = useState(null)
       const [selected, select] = useState(null)
@@ -833,6 +856,10 @@ window.__ModuleLoader__.load({
       useLayoutEffect(() => {
         const view = list.current
         if (!view || !items.length) return
+        const seen = focusRef.current
+        const changed = seen.current !== current || seen.needle !== needle || seen.selected !== selected || seen.maxLevel !== maxLevel
+        focusRef.current = { active, current, needle, selected, maxLevel }
+        if (changed) loadAnchor.current = null
         // 折叠 / 展开：让被点击的轮次行留在原来的视口位置，列表不跳动
         const fold = foldAnchor.current
         foldAnchor.current = null
@@ -858,9 +885,7 @@ window.__ModuleLoader__.load({
         }
         // 只有“当前定位”真的变了（切换章节、搜索、层级）才把视口滚到定位项；
         // 仅仅因为列表数据变化（加载更早章节、流式回答增删标题）时不折腾视口
-        const seen = focusRef.current
-        const moved = seen.active !== active || seen.needle !== needle || seen.selected !== selected || seen.maxLevel !== maxLevel
-        focusRef.current = { active, needle, selected, maxLevel }
+        const moved = seen.active !== active || changed
         if (!moved) { setTop(view.scrollTop); return }
         const item = items[active]
         const target = tops[active] ?? 0
@@ -869,7 +894,7 @@ window.__ModuleLoader__.load({
           view.scrollTop = needle && !selected ? 0 : Math.max(0, target - Math.floor(view.clientHeight * 0.35))
         }
         setTop(view.scrollTop)
-      }, [active, needle, selected, maxLevel, items, tops])
+      }, [active, current, needle, selected, maxLevel, items, tops])
       useEffect(() => { if (error) loadAnchor.current = null }, [error])
       useEffect(() => { hidePreview() }, [query, maxLevel, rows, state.mode, prefs.side, state.folded, state.overRail, search])
 
@@ -909,6 +934,11 @@ window.__ModuleLoader__.load({
         const index = Math.min(low, items.length - 1)
         if (index >= 0) loadAnchor.current = { key: items[index].key, offset: tops[index] - view.scrollTop, at: view.scrollTop }
       }
+      function activate(entry) {
+        select(needle ? entry.key : null)
+        hidePreview()
+        model.jump(entry)
+      }
       function keys(event) {
         if (event.nativeEvent.isComposing) return
         if (event.key === 'Escape' && dock) {
@@ -921,11 +951,11 @@ window.__ModuleLoader__.load({
             if (kind === 'row' || kind === 'group' && !items[index].labelOnly) { select(items[index].key); break }
           }
         } else if (event.key === 'Enter' && items.length) {
-          event.preventDefault(); select(null); hidePreview()
+          event.preventDefault()
           const item = items[active]
           if (!item) return
-          if (item.kind === 'group' && !item.labelOnly) toggleTurn(item.turn, active)
-          else if (item.kind === 'row') model.jump(item.entry)
+          if (item.kind === 'group' && !item.labelOnly) { select(null); hidePreview(); toggleTurn(item.turn, active) }
+          else if (item.kind === 'row') activate(item.entry)
         } else if (event.code === 'Space' && items.length && !event.shiftKey) {
           event.preventDefault()
           if (!event.repeat && items[active]?.kind === 'row') preview(items[active].entry, 0)
@@ -1001,17 +1031,18 @@ window.__ModuleLoader__.load({
         const pad = 17 + entry.depth * 16
         return element('div', { key: item.key, className: 'glc-row' + (entry.key === picked ? ' glc-picked' : '') +
             (!entry.depth ? ' glc-major' : '') + (entry.untitled ? ' glc-plain' : '') + (hit ? ' glc-hit' : '') + (hit && hit.titleHit ? ' glc-title-hit' : ''),
-          style: { top: tops[index], height: item.height, paddingLeft: pad },
+          style: { top: tops[index], height: item.height },
           'data-glance-key': entry.key, onMouseEnter: () => preview(entry, 430), onMouseLeave: hidePreview },
           element('button', { type: 'button', className: 'glc-jump', 'aria-label': `${entry.title}，${label}`,
-            'aria-current': entry.key === current ? 'location' : undefined,
-            onClick: () => { select(null); hidePreview(); model.jump(entry) } },
+            style: { paddingLeft: pad }, 'aria-current': entry.key === current ? 'location' : undefined,
+            onClick: () => activate(entry) },
             element('span', null, hit?.titleHit ? marked(entry.title, needle) : entry.title)),
           tool(copied === entry.key ? 'done' : 'copy', copied === entry.key ? '已复制' : '复制本节及子章节', () => copy(entry), false,
             { className: 'glc-tool glc-copy' + (copied === entry.key ? ' done' : '') }))
       }
       function renderSnippet(item, index) {
-        return element('div', { key: item.key, className: 'glc-snippet', style: { top: tops[index], height: item.height },
+        return element('button', { type: 'button', key: item.key, className: 'glc-snippet', style: { top: tops[index], height: item.height },
+          onClick: () => activate(item.entry),
           onMouseEnter: () => preview(item.entry, 430), onMouseLeave: hidePreview },
           element('span', null, marked(item.snippet, needle)))
       }
@@ -1021,7 +1052,7 @@ window.__ModuleLoader__.load({
         if (event.target.closest('input,button')) return
         onDragStart?.(event)
       } },
-        element('div', { className: 'glc-search' }, icon('search', spot ? 20 : 15),
+        element('div', { className: 'glc-search' }, icon('search', spot ? 20 : 16),
           element('input', { ref: input, value: query,
             placeholder: spot ? (search === 'full' ? '搜索本次会话的标题和正文' : '搜索本次会话的标题') : (search === 'full' ? '搜索标题和正文' : '搜索标题'),
             'aria-label': search === 'full' ? '搜索标题和正文' : '搜索标题',
@@ -1081,7 +1112,7 @@ window.__ModuleLoader__.load({
       }
       const panelStyle = { ...style, ...look, ...(liveWidth != null ? { width: liveWidth } : null) }
       return element('section', { ref: root, className: `glc-panel glc-${variant}`, style: panelStyle, 'data-glance': variant, 'data-side': prefs.side,
-        'data-layout': prefs.layout, 'data-yield': variant === 'float' && state.overRail,
+        'data-layout': prefs.layout, 'data-yield': floating && state.overRail && !!state.box?.railInset,
         'data-dragging': dragging || undefined, 'data-draggable': !!onDragStart || undefined,
         'aria-label': '会话章节', role: spot ? 'dialog' : 'navigation',
         onMouseEnter: model.stay, onMouseLeave: () => { hidePreview(); if (!dock) model.leave() },
@@ -1120,7 +1151,10 @@ window.__ModuleLoader__.load({
     }
 
     const styles = `
-      [data-glance-rail=right]{margin-left:auto;left:auto;right:0}
+      div[data-glance-rail=right]{margin-left:auto;left:auto;right:0}
+      [data-chat-flow][data-glance-dock]{--glc-free:max(0px, (100% - var(--dsh-chat-content-width,100%)) / 2);--glc-gutter:max(var(--glc-space), var(--glc-free));width:calc(100% - var(--glc-space) - var(--glc-free))}
+      [data-chat-flow][data-glance-dock=left]{margin-left:var(--glc-gutter)}
+      [data-chat-flow][data-glance-dock=right]{margin-right:var(--glc-gutter)}
       [data-glance-rail=right]>nav{left:auto;right:12px}
       [data-glance-rail=right]>nav button[data-index]::before,[data-glance-rail=right]>nav button[data-index]::after{left:auto;right:0;transform-origin:100% 50%}
       [data-glance-rail=right]>nav>[role=tooltip]{left:auto;right:calc(100% + 10px)}
@@ -1244,21 +1278,22 @@ window.__ModuleLoader__.load({
       .glc-row{position:absolute;left:0;right:0;gap:6px;border-radius:8px;color:var(--sub);padding-right:5px;transition:background .12s}
       .glc-major{font-weight:550;color:var(--ink);font-size:13.5px}
       .glc-plain{font-size:12.5px;font-weight:400;color:var(--dim)}
-      .glc-row:not(.glc-major):not(.glc-hit)::after{content:'';position:absolute;left:18px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+      .glc-row:not(.glc-major):not(.glc-hit)::after{content:'';position:absolute;left:18px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--ink) 10%,transparent);pointer-events:none}
       .glc-row:hover,.glc-row:focus-within{background:var(--hover)}
       .glc-row.glc-picked{background:color-mix(in srgb,var(--tint) 7%,transparent);color:var(--tint)}
-      .glc-picked::before{content:'';position:absolute;left:5px;width:2px;top:29%;height:42%;border-radius:3px;background:var(--tint)}
+      .glc-picked::before{content:'';position:absolute;left:5px;width:2px;top:29%;height:42%;border-radius:3px;background:var(--tint);pointer-events:none}
       .glc-row .glc-jump{display:flex;align-items:center;gap:8px;text-align:left;flex:1;min-width:0;height:100%;border-radius:6px}
       .glc-row.glc-hit .glc-jump{font-weight:500;color:var(--ink)}
       .glc-row.glc-title-hit .glc-jump span{color:var(--tint)}
       .glc-jump span,.glc-jump small,.glc-peek strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .glc-jump span{flex:1;min-width:0}
       .glc-row .glc-tool{opacity:0;flex:none;width:24px;height:24px;min-width:24px;border-radius:6px;margin-right:1px;color:var(--dim);transition:opacity .12s,background .12s,color .12s}
-      .glc-row .glc-tool svg{width:14px;height:14px}
+      .glc-row .glc-tool svg{width:16px;height:16px}
       .glc-row:hover .glc-tool,.glc-row:focus-within .glc-tool{opacity:1}
       .glc-row .glc-tool:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
       .glc-row .glc-tool.done,.glc-row .glc-tool.done:hover{color:var(--tint)}
-      .glc-snippet{position:absolute;left:0;right:0;padding:0 10px 3px 12px;color:var(--dim);font-size:12px;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:auto}
+      .glc-panel .glc-snippet{position:absolute;left:0;right:0;padding:0 10px 3px 12px;color:var(--dim);font-size:12px;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;border-radius:6px}
+      .glc-panel .glc-snippet:hover{color:var(--sub);background:var(--hover)}
       .glc-snippet span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .glc-mark{background:color-mix(in srgb,var(--tint) 18%,transparent);color:inherit;border-radius:3px;padding:0 1px}
       .glc-scope{flex:none;padding:4px 14px 0;font-size:11px;color:var(--dim)}
@@ -1311,19 +1346,22 @@ window.__ModuleLoader__.load({
         const [size, setSize] = useState(null)
         useLayoutEffect(() => model.connect(ref.current), [model])
         const { box, mode, dock, rows } = state
-        // 固定是持久偏好：打开别的会话、刷新页面、动 DSH 侧边栏后仍保持展开
-        useEffect(() => {
-          if (prefs.pinned && !mode && box && !dock) model.open('float')
-        }, [prefs.pinned, mode, box, dock, model])
         const side = prefs.side
         const floating = mode === 'hover' || mode === 'float'
         const handle = !dock && box?.handle && mode !== 'spot' && rows.length > 0
         const edge = box ? side === 'left' ? box.left : innerWidth - box.right : 0
-        const inset = handle || box?.hasRail ? 47 : 10
+        const inset = box?.railInset || (prefs.layout === 'float' ? (box?.handle ? 47 : 10) : 0)
         const middle = box ? (box.top + box.bottom) / 2 : 0
-        const maxWidth = box ? Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, side === 'left'
-          ? box.right - (edge + inset) - 10 : innerWidth - (edge + inset) - box.left - 10)) : WIDTH_MAX
+        const available = box ? box.right - box.left - inset : 0
+        const maxWidth = box ? Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, available - (prefs.pinned ? 340 : 10))) : WIDTH_MAX
         const width = Math.min(prefs.width, maxWidth)
+        const reserved = prefs.pinned && !dock && available >= width + 280 ? width + inset : 0
+        useEffect(() => {
+          if (reserved && !mode) model.open('float')
+        }, [reserved, mode, model])
+        useLayoutEffect(() => {
+          model.reserve(side, reserved)
+        }, [model, side, reserved, box])
 
         function startDrag(event) {
           if (prefs.position !== 'drag' || event.button !== 0) return
@@ -1378,19 +1416,19 @@ window.__ModuleLoader__.load({
             maxHeight: Math.min(heightCap || 590, Math.max(164, room - 24)),
             ...(size ? { translate: '0 0', transition: 'none' } : null), ...dragStyle } })
         const inspectorCard = floating && box && prefs.layout === 'inspector' && element(Panel, { ...common, variant: 'inspector',
-          style: { top: box.top, [side]: edge, width, height: Math.min(heightCap || room, room),
+          style: { top: box.top, [side]: edge + inset, width, height: Math.min(heightCap || room, room),
             ...(size ? { transition: 'none' } : null), ...dragStyle } })
         const trigger = element('button', {
           ref, type: 'button', className: 'glc-entry', 'data-glance': 'entry', title: '会话目录 · Alt + K 搜索', 'aria-label': '会话目录',
           'aria-expanded': !!mode || dock, onClick: () => mode ? model.dismiss() : model.open(dock ? 'spot' : 'float')
         }, icon('index', 17), element('span', null, '目录'))
         return element(React.Fragment, null, trigger, createPortal(element(React.Fragment, null,
-          handle && element('button', {
+          handle && (!floating || inset) ? element('button', {
             type: 'button', className: 'glc-handle', 'aria-label': '展开会话目录', 'aria-expanded': floating,
-            style: { top: box.handleTop, [side]: edge + 8 },
+            style: { top: box.handleTop, [side]: edge + box.handleInset },
             onMouseEnter: () => mode === 'float' ? model.stay() : model.open('hover'), onMouseLeave: model.leave,
             onClick: () => mode === 'float' ? model.dismiss() : model.open('float')
-          }, icon('index', 16)),
+          }, icon('index', 16)) : null,
           prefs.layout === 'float' ? floatCard : inspectorCard,
           mode === 'spot' && element('div', { className: 'glc-shade' }, element(Panel, { ...common, variant: 'spot' }))
         ), document.body))
