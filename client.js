@@ -506,11 +506,15 @@ window.__ModuleLoader__.load({
         return { key: anchor?.key, offset: anchor && anchor.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top, top: scroll.scrollTop }
       }
       function move(entry, offset, fallback) {
-        const target = entry ? scroll.scrollTop + entry.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - offset : fallback
-        const top = Math.max(0, Math.min(target, scroll.scrollHeight - scroll.clientHeight))
-        const distance = Math.abs(scroll.scrollTop - top)
+        const start = scroll.scrollTop
+        const floor = Math.max(0, scroll.scrollHeight - scroll.clientHeight)
+        const target = entry ? start + entry.node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - offset : fallback
+        const top = Math.max(0, Math.min(target, floor))
+        const distance = Math.abs(start - top)
+        const leavingTail = top < start && (floor - start <= 1 || flow.closest('[data-chat-following-tail]'))
+        const smooth = !leavingTail && distance >= 1 && distance <= scroll.clientHeight * 2 && !reduced()
         forced = entry ? { key: entry.key, top } : null
-        scroll.scrollTo({ top, behavior: reduced() || distance < 1 || distance > scroll.clientHeight * 2 ? 'instant' : 'smooth' })
+        scroll.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' })
         patch({ current: entry?.key ?? '', canBack: back.length > 0, canForward: forward.length > 0 })
       }
       function jump(requested) {
@@ -608,6 +612,16 @@ window.__ModuleLoader__.load({
       let y = 0
       for (let i = 0; i < items.length; i++) { tops[i] = y; y += items[i].height }
       return { tops, height: y }
+    }
+
+    function itemAt(tops, offset) {
+      let low = 0, high = tops.length
+      while (low < high) {
+        const mid = (low + high) >>> 1
+        if (tops[mid] <= offset) low = mid + 1
+        else high = mid
+      }
+      return Math.max(0, low - 1)
     }
 
     function Option({ label, hint, value, options, onChange }) {
@@ -725,7 +739,6 @@ window.__ModuleLoader__.load({
       const input = useRef(null), list = useRef(null), root = useRef(null), timer = useRef(0), feedback = useRef(0)
       const indexRef = useRef(new Map())
       const foldAnchor = useRef(null)
-      const loadAnchor = useRef(null)
       const focusRef = useRef({})
       const [copied, setCopied] = useState('')
       const [peek, setPeek] = useState(null)
@@ -812,16 +825,7 @@ window.__ModuleLoader__.load({
 
       // 虚拟滚动：按累计高度定位
       const overscan = 220
-      let start = 0
-      if (items.length) {
-        let low = 0, high = items.length
-        while (low < high) {
-          const mid = (low + high) >>> 1
-          if (tops[mid] + items[mid].height < top - overscan) low = mid + 1
-          else high = mid
-        }
-        start = low
-      }
+      const start = itemAt(tops, top - overscan)
       let end = start
       while (end < items.length && tops[end] < top + viewH + overscan) end++
 
@@ -855,11 +859,13 @@ window.__ModuleLoader__.load({
       }, [])
       useLayoutEffect(() => {
         const view = list.current
-        if (!view || !items.length) return
+        if (!view) return
         const seen = focusRef.current
-        const changed = seen.current !== current || seen.needle !== needle || seen.selected !== selected || seen.maxLevel !== maxLevel
-        focusRef.current = { active, current, needle, selected, maxLevel }
-        if (changed) loadAnchor.current = null
+        const key = items[active]?.key
+        const changed = seen.model !== model || seen.needle !== needle || seen.selected !== selected || seen.maxLevel !== maxLevel
+        const inset = seen.items === items ? seen.inset : view.offsetTop
+        focusRef.current = { model, key, current, needle, selected, maxLevel, items, tops, inset }
+        if (!items.length) return
         // 折叠 / 展开：让被点击的轮次行留在原来的视口位置，列表不跳动
         const fold = foldAnchor.current
         foldAnchor.current = null
@@ -870,22 +876,21 @@ window.__ModuleLoader__.load({
           return
         }
         // 向上加载更早的章节：新内容插在上方，把视口钉在原来看到的那一项上，避免跳到别处
-        const load = loadAnchor.current
-        if (load) {
-          const index = items.findIndex(item => item.key === load.key)
-          if (index >= 0) {
-            const next = Math.max(0, tops[index] - load.offset)
-            view.scrollTop = next
-            // 保留锚点并更新基数：加载可能分几批到达，每一批都继续钉住同一项
-            loadAnchor.current = { ...load, at: next }
-            setTop(view.scrollTop)
-            return
+        if (!changed && seen.items?.length && items.length > seen.items.length) {
+          const previous = itemAt(seen.tops, view.scrollTop)
+          const anchor = seen.items[previous].key
+          if (items[previous].key !== anchor) {
+            const index = positions.get(anchor) ?? items.findIndex(item => item.key === anchor)
+            if (index > previous) {
+              view.scrollTop += tops[index] - seen.tops[previous] + inset - seen.inset
+              setTop(view.scrollTop)
+              return
+            }
           }
-          loadAnchor.current = null
         }
         // 只有“当前定位”真的变了（切换章节、搜索、层级）才把视口滚到定位项；
         // 仅仅因为列表数据变化（加载更早章节、流式回答增删标题）时不折腾视口
-        const moved = seen.active !== active || changed
+        const moved = seen.key !== key || seen.current !== current || changed
         if (!moved) { setTop(view.scrollTop); return }
         const item = items[active]
         const target = tops[active] ?? 0
@@ -894,8 +899,7 @@ window.__ModuleLoader__.load({
           view.scrollTop = needle && !selected ? 0 : Math.max(0, target - Math.floor(view.clientHeight * 0.35))
         }
         setTop(view.scrollTop)
-      }, [active, current, needle, selected, maxLevel, items, tops])
-      useEffect(() => { if (error) loadAnchor.current = null }, [error])
+      }, [model, active, current, needle, selected, maxLevel, items, positions, tops])
       useEffect(() => { hidePreview() }, [query, maxLevel, rows, state.mode, prefs.side, state.folded, state.overRail, search])
 
       function toggleTurn(turn, index) {
@@ -907,32 +911,7 @@ window.__ModuleLoader__.load({
         const view = event.currentTarget
         hidePreview()
         setTop(view.scrollTop)
-        if (loadAnchor.current && Math.abs(view.scrollTop - loadAnchor.current.at) > 6) loadAnchor.current = null
-        if (!hasMore || busy || needle || error || view.scrollTop > 40) return
-        // 滚到顶部即加载更早章节；记录当前首个可见项，加载后把视口钉在原处
-        let low = 0, high = items.length
-        while (low < high) {
-          const mid = (low + high) >>> 1
-          if (tops[mid] + items[mid].height <= view.scrollTop) low = mid + 1
-          else high = mid
-        }
-        const index = Math.min(low, items.length - 1)
-        if (index < 0) return
-        loadAnchor.current = { key: items[index].key, offset: tops[index] - view.scrollTop, at: view.scrollTop }
-        model.earlier()
-      }
-      function anchorLoad() {
-        // 点“加载更早”按钮时也记录当前首个可见项，加载后视口留在原处
-        const view = list.current
-        if (!view || !items.length) return
-        let low = 0, high = items.length
-        while (low < high) {
-          const mid = (low + high) >>> 1
-          if (tops[mid] + items[mid].height <= view.scrollTop) low = mid + 1
-          else high = mid
-        }
-        const index = Math.min(low, items.length - 1)
-        if (index >= 0) loadAnchor.current = { key: items[index].key, offset: tops[index] - view.scrollTop, at: view.scrollTop }
+        if (hasMore && !busy && !needle && !error && items.length && view.scrollTop <= 40) model.earlier()
       }
       function activate(entry) {
         select(needle ? entry.key : null)
@@ -1121,7 +1100,7 @@ window.__ModuleLoader__.load({
         head,
         resizable && handle,
         bottomGrip,
-        (hasMore || busy || error) && element('button', { type: 'button', className: 'glc-earlier', disabled: busy, onClick: () => { anchorLoad(); model.earlier() } },
+        (hasMore || busy || error) && element('button', { type: 'button', className: 'glc-earlier', disabled: busy, onClick: model.earlier },
           busy ? '加载中…' : error || '加载更早的章节'),
         needle && search === 'full' && element('div', { className: 'glc-scope' }, hasMore ? `仅搜索已加载的 ${rows.length} 节 · 上方可加载更早` : `已搜索全部 ${rows.length} 节正文`),
         element('div', { ref: list, className: 'glc-list', onScroll: onListScroll },
@@ -1265,7 +1244,7 @@ window.__ModuleLoader__.load({
       .glc-panel .glc-tool.glc-pin{color:var(--dim)}
       .glc-panel .glc-tool.glc-pin.on{color:var(--tint)}
       .glc-panel .glc-tool.glc-pin.on:enabled:hover{color:var(--tint);background:color-mix(in srgb,var(--tint) 12%,transparent)}
-      .glc-list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 6px;margin:5px 3px 10px;flex:1 1 auto;min-height:0}
+      .glc-list{overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 6px;margin:5px 3px 10px;flex:1 1 auto;min-height:0}
       .glc-list:hover{scrollbar-color:var(--line) transparent}
       .glc-panel .glc-group{display:flex;position:absolute;align-items:center;text-align:left;left:0;right:0;width:100%;gap:6px;color:var(--dim);font-size:11.5px;font-weight:500;line-height:18px;font-variant-numeric:tabular-nums;padding:0 9px 0 4px;white-space:nowrap;border-radius:6px}
       .glc-group i{height:1px;background:color-mix(in srgb,var(--ink) 8%,transparent);flex:1;margin:0 3px;min-width:12px}

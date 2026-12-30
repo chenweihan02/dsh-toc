@@ -1,6 +1,6 @@
 {
   "name": "dsh-toc",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "DeepSeek Harness 会话目录插件：按轮次列出 AI 回答的标题大纲，支持全文搜索、悬停预览、一键复制，以及可拖拽调宽、拖到对侧自动吸附的目录面板。",
   "license": "MIT",
   "type": "module",
